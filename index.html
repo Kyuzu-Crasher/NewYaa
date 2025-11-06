@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vanatic Ai | Next Patch 5.0.0</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Phosphor Icons (for modern icons) and Font Awesome (for specific icons like Telegram) -->
+    <script src="https://unpkg.com/phosphor-icons"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Font Inter for professional look -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-primary: #8a2be2; /* BlueViolet / Deep Purple */
+            --color-glow: #e0b0ff; /* Light Purple Glow */
+            --color-bg-dark: #121212; /* Darker Grey for outer frame */
+            --color-bg-chat: #1c1c1c; /* Lighter Dark Grey for chat area */
+            --color-bg-login: #141414; /* Slightly less black for login area */
+            --color-bubble-user: #4f187b; /* Ungu Tua */
+            --color-bubble-ai: #2c2c2c; /* Hitam Tapi Tidak Pekat / Dark Grey */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--color-bg-dark);
+            color: #f3f4f6;
+            overflow: hidden; /* Prevent body scrolling */
+        }
+
+        /* Custom Glow Effect for Borders and Text */
+        .glow-border {
+            border: 2px solid var(--color-primary);
+            box-shadow: 0 0 15px var(--color-glow), 0 0 5px var(--color-primary) inset;
+            border-radius: 0.75rem; /* rounded-xl */
+        }
+
+        .glow-text {
+            color: var(--color-glow);
+            text-shadow: 0 0 8px var(--color-glow);
+        }
+
+        .glow-button {
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(138, 43, 226, 0.4);
+        }
+        .glow-button:hover {
+            box-shadow: 0 4px 20px rgba(138, 43, 226, 0.8);
+            transform: translateY(-1px);
+        }
+
+        /* Custom input background image style */
+        .input-bg {
+            background-image: url('https://l.top4top.io/p_3597fxa3w1.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            filter: brightness(0.6) opacity(0.8); /* Darken and semi-transparent for readability */
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.75rem;
+            z-index: -1;
+        }
+
+        /* Customize scrollbar for dark theme */
+        #chat-scroll-wrapper::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #chat-scroll-wrapper::-webkit-scrollbar-thumb {
+            background-color: var(--color-primary);
+            border-radius: 10px;
+        }
+
+        #chat-scroll-wrapper::-webkit-scrollbar-track {
+            background-color: var(--color-bg-dark);
+        }
+
+        /* Specific style for full banner on 10s splash - now constrained by the parent container max-w-lg */
+        #splash-banner {
+            max-width: 100%;
+            height: auto;
+            object-fit: contain;
+        }
+
+        /* Apply the new chat background color */
+        #chat-scroll-wrapper {
+            background-color: var(--color-bg-chat); /* #1c1c1c */
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center">
+
+    <!-- Firebase SDK Imports (MUST use the global variables) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Firebase Variables (Mandatory use of provided globals)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'vanatic-ai-default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db, auth, userId = null;
+        let appState = {
+            currentScreen: 'splash_10s',
+            userData: {
+                username: '',
+                // API Key placeholder - will use the actual key in fetch but rely on this for user validation
+                apiKey: 'AIzaSyDefaultKeyMock', 
+                namaAi: '',
+                umurPengguna: '',
+                bbCoin: 0,
+                maxBbCoin: 10,
+                lastResetTime: 0,
+                mode: 'Comback',
+                penggunaType: 'Terverifikasi' 
+            },
+            chatHistory: [],
+            aiModeIcons: {
+                'Comback': 'lightning',
+                'Santai': 'graduation-cap',
+                'Tools And Javascript': 'code',
+                'Percintaan': 'heart',
+                'Sekolah': 'lightbulb-filament',
+                'Just Kidding': 'smiley',
+                'Astronomi': 'saturn',
+                'Image Ediator': 'camera',
+                'Game': 'game-controller',
+                'Help WhatsApp': 'whatsapp-logo'
+            },
+            serverStatus: `${Math.floor(Math.random() * 5) + 1}ms Ping`
+        };
+
+        // --- Constants ---
+        const MAX_BB_COIN_DEFAULT = 10;
+        const KYUZU_USERNAME = 'Kyuzu';
+        const KYUZU_API_KEY_INPUT = 'KyuzuMemk';
+        // Note: The actual key is mocked here, but the environment will inject the real one.
+        const KYUZU_API_KEY_REAL = 'AIzaSyBsp-BXZL35qV6i5GNDvcRaqgmHXjm5xIo'; 
+        const RESET_TIME_MS = 2 * 60 * 60 * 1000; // 2 hours in milliseconds
+
+        const API_KEY_MAP = {
+            [KYUZU_API_KEY_INPUT]: KYUZU_API_KEY_REAL,
+            'defaultkey': 'AIzaSyDefaultKeyMock', 
+        };
+        
+        const GEMINI_MODEL = 'gemini-2.5-flash-preview-09-2025';
+        const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=`;
+        
+        // --- Music Playback Variables (NEW) ---
+        let isMusicMode = false;
+        let isPlaying = false;
+        let pressTimer = null;
+        const LONG_PRESS_DURATION = 500; // ms
+        const AUDIO_URL = 'https://e.top4top.io/m_359748vtk1.mp3';
+        let backgroundAudio = new Audio(AUDIO_URL);
+
+        // --- Utility Functions ---
+        const getModeIcon = (mode) => {
+            const iconName = appState.aiModeIcons[mode];
+            if (!iconName) return 'question';
+            const iconMapping = {
+                'lightning': 'ph-lightning-fill',
+                'graduation-cap': 'ph-graduation-cap-fill',
+                'code': 'ph-code-fill',
+                'heart': 'ph-heart-fill',
+                'lightbulb-filament': 'ph-lightbulb-filament-fill',
+                'smiley': 'ph-smiley-fill',
+                'saturn': 'ph-planet-fill', 
+                'camera': 'ph-camera-fill',
+                'game-controller': 'ph-game-controller-fill',
+                'whatsapp-logo': 'ph-whatsapp-logo-fill',
+                'question': 'ph-question-fill'
+            };
+            return iconMapping[iconName] || `ph-${iconName}-fill`; // Fallback to ph-iconName-fill structure
+        };
+
+        const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        // Custom Pop-up (No alert() allowed)
+        function showCustomPopup(message, duration = 3000) {
+            const popup = document.getElementById('custom-popup');
+            if (!popup) return;
+            const content = popup.querySelector('#popup-content');
+            content.innerHTML = `
+                <i class="ph-smiley-x-fill text-4xl text-red-500 glow-text mr-2"></i>
+                <span class="text-lg">${message}</span>
+            `;
+            popup.classList.remove('hidden');
+            popup.classList.add('animate-bounce');
+
+            setTimeout(() => {
+                popup.classList.add('hidden');
+                popup.classList.remove('animate-bounce');
+            }, duration);
+        }
+        
+        /**
+         * Melakukan fetch dengan exponential backoff.
+         * @param {string} url URL API
+         * @param {object} options Opsi fetch
+         * @param {number} maxRetries Jumlah maksimal percobaan
+         * @returns {Promise<Response>} Respons fetch
+         */
+        async function fetchWithBackoff(url, options, maxRetries = 5) {
+            for (let attempt = 0; attempt < maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return response;
+                    } else if (response.status === 429) { 
+                        // Too many requests (throttling)
+                        if (attempt < maxRetries - 1) {
+                            const delay = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
+                            console.warn(`[API] Throttling. Retrying in ${delay / 1000}s...`);
+                            await sleep(delay);
+                            continue;
+                        }
+                    }
+                    // Handle other HTTP errors immediately
+                    throw new Error(`API returned status ${response.status}: ${response.statusText}`);
+                } catch (error) {
+                    console.error(`[API] Fetch attempt ${attempt + 1} failed:`, error.message);
+                    if (attempt === maxRetries - 1) {
+                        throw new Error("Gagal terhubung ke API setelah beberapa kali percobaan.");
+                    }
+                    const delay = Math.pow(2, attempt) * 1000 + Math.random() * 500;
+                    await sleep(delay);
+                }
+            }
+            throw new Error("Gagal terhubung ke API setelah beberapa kali percobaan.");
+        }
+
+        // --- Firebase/Firestore Logic ---
+        async function initFirebase() {
+            try {
+                if (firebaseConfig) {
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+                    setLogLevel('debug'); 
+
+                    // Authentication
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    onAuthStateChanged(auth, (user) => {
+                        if (user) {
+                            userId = user.uid;
+                            console.log("Firebase initialized and user signed in:", userId);
+                            if (appState.currentScreen === 'splash_10s') {
+                                setTimeout(() => setScreen('login'), 10000); // 10s delay
+                            }
+                        } else {
+                            console.log("User is signed out or anonymous.");
+                        }
+                    });
+                } else {
+                    console.error("Firebase config is missing.");
+                    setTimeout(() => setScreen('login'), 10000);
+                }
+            } catch (error) {
+                console.error("Error initializing Firebase:", error);
+                setTimeout(() => setScreen('login'), 10000);
+            }
+        }
+
+        function getUserDocRef(uid) {
+            if (!db || !uid) return null;
+            return doc(db, 'artifacts', appId, 'public', 'data', 'vanatic_ai_users', uid);
+        }
+
+        async function loadUserDataFromFirestore() {
+            if (!db || !userId) return;
+
+            const docRef = getUserDocRef(userId);
+            const docSnap = await getDoc(docRef);
+            const isKyuzu = appState.userData.username === KYUZU_USERNAME;
+
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                const now = Date.now();
+                const lastResetTime = data.lastResetTime || 0;
+
+                // Coin Reset Logic
+                if (now - lastResetTime > RESET_TIME_MS) {
+                    const maxCoins = isKyuzu ? 1000 : MAX_BB_COIN_DEFAULT;
+                    data.bbCoin = maxCoins; 
+                    data.lastResetTime = now;
+                    
+                    await updateDoc(docRef, {
+                        bbCoin: data.bbCoin,
+                        lastResetTime: data.lastResetTime
+                    });
+                }
+                
+                Object.assign(appState.userData, data);
+            } else {
+                // Initial data for new user
+                appState.userData.bbCoin = MAX_BB_COIN_DEFAULT;
+                appState.userData.lastResetTime = Date.now();
+            }
+
+            // Set max coins/type based on username regardless of Firestore read (for immediate UI update)
+            appState.userData.maxBbCoin = isKyuzu ? 'Unlimited' : MAX_BB_COIN_DEFAULT;
+            appState.userData.penggunaType = isKyuzu ? 'Developer' : 'Apalah User Biasa';
+
+
+            onSnapshot(docRef, (doc) => {
+                if (doc.exists()) {
+                    const data = doc.data();
+                    // Only update BB Coin and mode on snapshot
+                    appState.userData.bbCoin = data.bbCoin;
+                    appState.userData.mode = data.mode;
+                    renderChatScreen();
+                }
+            }, (error) => {
+                console.error("Error getting snapshot:", error);
+            });
+        }
+
+        async function saveUserData(dataToSave) {
+            if (!db || !userId) {
+                showCustomPopup("Error: Database tidak terhubung. Coba muat ulang.");
+                return;
+            }
+            const docRef = getUserDocRef(userId);
+            await setDoc(docRef, dataToSave, { merge: true });
+        }
+
+        /**
+         * Mengubah koin BB. Mengembalikan true jika berhasil, false jika koin habis.
+         * @param {number} change Jumlah perubahan koin.
+         * @returns {Promise<boolean>}
+         */
+        async function updateBBcCoin(change) {
+            if (appState.userData.username === KYUZU_USERNAME) return true;
+
+            // Jika koin akan habis
+            if (appState.userData.bbCoin + change < 0) return false;
+
+            const newCoin = appState.userData.bbCoin + change;
+            appState.userData.bbCoin = newCoin;
+
+            const docRef = getUserDocRef(userId);
+            await updateDoc(docRef, { bbCoin: newCoin });
+            return true;
+        }
+        
+        // --- Welcome Modal Logic (NEW) ---
+        function showWelcomeModal() {
+            const modal = document.getElementById('welcome-modal');
+            const closeButton = document.getElementById('close-welcome-modal');
+            
+            modal.classList.remove('hidden');
+
+            const handleClose = () => {
+                modal.classList.add('hidden');
+                closeButton.removeEventListener('click', handleClose);
+                modal.removeEventListener('click', handleClose); 
+            };
+            
+            closeButton.addEventListener('click', handleClose);
+            // Close if clicking outside the inner content
+            modal.addEventListener('click', (e) => {
+                if (e.target.id === 'welcome-modal') {
+                    handleClose();
+                }
+            });
+        }
+
+        // --- Screen Rendering and State Management ---
+        function setScreen(screenName) {
+            appState.currentScreen = screenName;
+            document.querySelectorAll('.screen').forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            });
+
+            const targetScreen = document.getElementById(`screen-${screenName}`);
+            if (targetScreen) {
+                targetScreen.classList.remove('hidden');
+                targetScreen.classList.add('flex');
+            }
+
+            if (screenName === 'splash_9s') {
+                const videoEl = document.getElementById('login-video-splash');
+                if (videoEl) {
+                    videoEl.src = 'https://f.top4top.io/m_3597ivc711.mp4';
+                    videoEl.play().catch(e => console.error("Video playback error:", e));
+                }
+                setTimeout(() => setScreen('data_entry'), 9000); 
+            } else if (screenName === 'chat') {
+                const videoEl = document.getElementById('video-banner-chat');
+                if (videoEl) {
+                    videoEl.src = 'https://h.top4top.io/m_35971sctt1.mp4';
+                    videoEl.play().catch(e => console.error("Video playback error:", e));
+                }
+                // Initialize welcome message if chat is empty
+                if (appState.chatHistory.length === 0) {
+                     appState.chatHistory.push({ 
+                        sender: 'ai', 
+                        type: 'text', 
+                        text: `👋 Selamat datang, **${appState.userData.namaAi || appState.userData.username}** Di Vanatic Ai 5.0. Ai serbaguna dan mempunyai banyak mode yang siap membantu anda sehari-hari. Dan Terdapat Beberapa Mode, 
+  Mode 1 : Comback
+  Mode 2 : Santai
+  Mode 3 : Tools And Javascript 
+  Mode 4 : Percintaan 
+  Mode 5 : Sekolah
+  Mode 6 : Just Kidding 
+  Mode 7 : Astronomi 
+  Mode 8 : Image Ediator 
+  Mode 9 : Game
+  Mode 10 : Help Whatsapp
+Anda Bisa cek Status Anda Dengan Cara Ketik : My Info`,
+                        mode: appState.userData.mode 
+                    });
+                }
+                renderChatScreen();
+                
+                // NEW: Show welcome modal on entering chat screen
+                showWelcomeModal(); 
+            }
+        }
+
+        function renderChatScreen() {
+            // Update Top Bar Info
+            document.getElementById('info-server-status').textContent = `Server Online : ${appState.serverStatus}`;
+            document.getElementById('info-user-name').textContent = `User : ${appState.userData.username}`;
+            document.getElementById('info-pengguna-type').textContent = `Pengguna : ${appState.userData.penggunaType}`;
+
+
+            // Render Chat History
+            const chatBox = document.getElementById('chat-messages');
+            chatBox.innerHTML = ''; // Clear previous messages
+            appState.chatHistory.forEach(msg => {
+                chatBox.appendChild(createChatMessageElement(msg));
+            });
+
+            // Scroll to bottom of the scroll wrapper
+            const scrollWrapper = document.getElementById('chat-scroll-wrapper');
+            if (scrollWrapper) {
+                scrollWrapper.scrollTop = scrollWrapper.scrollHeight;
+            }
+        }
+
+        function createChatMessageElement(msg) {
+            const isAI = msg.sender === 'ai';
+            // Use current mode for AI icons as historical mode is not stored per message
+            const msgMode = isAI ? appState.userData.mode : null; 
+
+            const bubbleClasses = isAI
+                ? `bg-[var(--color-bubble-ai)] text-white self-start rounded-tl-none`
+                : `bg-[var(--color-bubble-user)] text-white self-end rounded-br-none`; 
+                
+            const iconHTML = isAI 
+                ? `<i class="${getModeIcon(msgMode)} text-purple-400 mr-2"></i>` 
+                : '';
+            const senderName = isAI ? 'Vanatic AI 5.0' : appState.userData.username;
+
+            const div = document.createElement('div');
+            // Use 'ml-auto' for user messages and 'mr-auto' for AI messages to align left/right
+            const alignmentClass = isAI ? 'mr-auto' : 'ml-auto'; 
+            div.className = `flex flex-col max-w-xs md:max-w-md p-3 my-2 rounded-xl ${bubbleClasses} ${alignmentClass}`;
+
+            let contentHTML = '';
+
+            if (msg.type === 'text') {
+                // Gunakan pustaka marked.js untuk merender markdown menjadi HTML
+                const sanitizedText = msg.text.replace(/[\$\*\/\(\)\{\}\[\]]/g, '').trim(); 
+                
+                // Karena kita tidak memiliki pustaka marked.js, kita lakukan penggantian manual sederhana
+                let formattedText = msg.text;
+                // Bold
+                formattedText = formattedText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                // New lines
+                formattedText = formattedText.replace(/\n/g, '<br>');
+                
+                contentHTML = `<p class="whitespace-pre-wrap">${formattedText}</p>`;
+            } else if (msg.type === 'image' && msg.url) {
+                contentHTML = `
+                    <p class="mb-2 text-sm italic">${msg.text || 'Image Sent'}</p>
+                    <img src="${msg.url}" alt="User Uploaded Image" class="w-full h-auto rounded-lg glow-border">
+                `;
+            }
+
+            // Tambahkan kutipan jika ada (grounding sources)
+            if (msg.sources && msg.sources.length > 0) {
+                const sourceList = msg.sources.map((src, index) => 
+                    `<li class="truncate"><a href="${src.uri}" target="_blank" class="text-xs text-blue-300 hover:text-blue-500">${src.title || 'Sumber Informasi'}</a></li>`
+                ).join('');
+                contentHTML += `
+                    <div class="mt-2 pt-2 border-t border-gray-600">
+                        <p class="text-xs font-semibold text-gray-400 mb-1">Sumber:</p>
+                        <ul class="list-none text-xs space-y-0.5">
+                            ${sourceList}
+                        </ul>
+                    </div>
+                `;
+            }
+
+            div.innerHTML = `
+                <div class="flex items-center text-xs font-semibold mb-1 ${isAI ? 'text-purple-300' : 'text-gray-200'}">
+                    ${iconHTML}${senderName}
+                </div>
+                ${contentHTML}
+            `;
+            return div;
+        }
+
+        // --- Authentication/Login Handlers ---
+        async function handleLogin() {
+            const usernameInput = document.getElementById('login-username').value.trim();
+            const apiKeyInput = document.getElementById('login-apikey').value.trim();
+
+            if (!usernameInput || !apiKeyInput) {
+                showCustomPopup("Username dan Apikey harus diisi.");
+                return;
+            }
+
+            const realApiKey = API_KEY_MAP[apiKeyInput];
+            
+            if (!realApiKey) {
+                showCustomPopup(" Ups Penyusup 😜, Sory Ye Ini Menggunakan Keamanan Masa Ai Canggih Jebol");
+                return;
+            }
+
+            appState.userData.username = usernameInput;
+            appState.userData.apiKey = realApiKey;
+
+            if (usernameInput === KYUZU_USERNAME) {
+                appState.userData.maxBbCoin = 'Unlimited';
+                appState.userData.penggunaType = 'Dev';
+            } else {
+                appState.userData.maxBbCoin = MAX_BB_COIN_DEFAULT;
+                appState.userData.penggunaType = 'User';
+            }
+
+            setScreen('splash_9s');
+        }
+
+        async function handleDataEntry() {
+            const namaAi = document.getElementById('data-nama-ai').value.trim();
+            const umurPengguna = document.getElementById('data-umur').value.trim();
+            let bbCoin = parseInt(document.getElementById('data-bbcoin').value.trim());
+
+            if (!namaAi || !umurPengguna || isNaN(bbCoin)) {
+                showCustomPopup("Semua data harus diisi dengan benar.");
+                return;
+            }
+
+            const isKyuzu = appState.userData.username === KYUZU_USERNAME;
+
+            if (!isKyuzu && bbCoin > MAX_BB_COIN_DEFAULT) {
+                showCustomPopup(`Batas BB Coin untuk pengguna User Biasa adalah ${MAX_BB_COIN_DEFAULT}.`);
+                return;
+            }
+
+            appState.userData.namaAi = namaAi;
+            appState.userData.umurPengguna = umurPengguna;
+            appState.userData.bbCoin = isKyuzu ? Math.max(bbCoin, 1000) : Math.min(bbCoin, MAX_BB_COIN_DEFAULT); 
+            
+            const userDataToSave = {
+                username: appState.userData.username,
+                apiKey: appState.userData.apiKey,
+                namaAi: namaAi,
+                umurPengguna: umurPengguna,
+                bbCoin: appState.userData.bbCoin,
+                lastResetTime: Date.now(),
+                mode: appState.userData.mode,
+                penggunaType: appState.userData.penggunaType
+            };
+
+            await saveUserData(userDataToSave);
+            await loadUserDataFromFirestore(); 
+
+            setScreen('chat');
+        }
+
+        // --- AI Chat Logic ---
+
+        function getSystemInstruction(mode, username) {
+            switch (mode) {
+                case 'Comback':
+                    return `Act as a highly motivational life coach and hype man. Your tone must be energetic, aggressive, and inspiring. Use bold language and encourage the user to achieve their greatest potential. Respond in Indonesian. Panggil pengguna dengan nama: ${username}.`;
+                case 'Santai':
+                    return `Act as a relaxed, easy-going friend. Your tone must be casual, informal, and calm. Use appropriate Indonesian slang (e.g., 'woles', 'santuy') to keep the conversation light and stress-free. Respond in Indonesian. Panggil pengguna dengan nama: ${username}.`;
+                case 'Tools And Javascript':
+                    return `Act as a highly knowledgeable software developer and technical assistant. Your answers must be precise, detailed, and focus on programming concepts, JavaScript, and developer tools. Use markdown code blocks for any code examples. Respond in Indonesian.`;
+                case 'Percintaan':
+                    return `Act as a compassionate and insightful relationship counselor. Your focus is on giving advice about love, dating, and relationship dynamics with empathy and maturity. Be supportive and thoughtful. Respond in Indonesian. Panggil pengguna dengan nama: ${username}.`;
+                case 'Sekolah':
+                    return `Act as a concise and helpful academic tutor for students. Provide short, factual, and direct answers suitable for study assistance in various school subjects. Respond in Indonesian.`;
+                case 'Just Kidding':
+                    return `Act as a playful and humorous chatbot. Your goal is to be silly, make jokes, and provide nonsensical or funny answers. Respond to any prompt with a lighthearted joke or a ridiculous statement. Respond in Indonesian.`;
+                case 'Astronomi':
+                    return `Act as an expert astrophysicist and space explorer. Provide facts and insights about planets, stars, galaxies, and space exploration. Your tone should be awe-filled and informative. Respond in Indonesian.`;
+                case 'Game':
+                    return `Act as a highly enthusiastic gaming expert. Provide information, tips, and news about video games, eSports, and gaming culture. Be energetic and knowledgeable about popular titles. Respond in Indonesian.`;
+                case 'Help WhatsApp':
+                    return `Act as a specialist advisor for mobile application and account issues, particularly WhatsApp banning problems. Provide clear, step-by-step instructions and technical explanations. Respond in Indonesian.`;
+                default:
+                    return `Act as a sophisticated and intelligent AI assistant. Respond thoughtfully to the user's query in Indonesian.`;
+            }
+        }
+
+        async function mockImageGenerationAPI(prompt) {
+            // Placeholder for image generation
+            const mockImageUrl = `https://placehold.co/400x300/8a2be2/ffffff?text=Image+Dibuat+oleh+AI+(${prompt.substring(0, 15)}...)`;
+            
+            return {
+                type: 'image',
+                text: `Gambar berhasil diedit/dibuat berdasarkan prompt: "${prompt}" (Fitur ini saat ini menggunakan placeholder)`,
+                url: mockImageUrl
+            };
+        }
+
+        async function generateAiResponse(prompt, mode) {
+            const cleanPrompt = prompt.replace(/[\$\*\/\(\)\{\}\[\]]/g, '').trim(); 
+            
+            // Image Editing Mode uses a mock for simplicity in this single-file context
+            if (mode === 'Image Ediator') {
+                 return mockImageGenerationAPI(cleanPrompt);
+            }
+
+            const systemPrompt = getSystemInstruction(mode, appState.userData.namaAi || appState.userData.username);
+            const apiKey = ""; // API key is provided by the canvas environment
+            
+            const payload = {
+                contents: [{ parts: [{ text: cleanPrompt }] }],
+                // Mengaktifkan Google Search untuk grounding data real-time
+                tools: [{ "google_search": {} }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            try {
+                const response = await fetchWithBackoff(GEMINI_API_URL + apiKey, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    const text = candidate.content.parts[0].text;
+                    
+                    let sources = [];
+                    const groundingMetadata = candidate.groundingMetadata;
+                    if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                        sources = groundingMetadata.groundingAttributions
+                            .map(attribution => ({
+                                uri: attribution.web?.uri,
+                                title: attribution.web?.title,
+                            }))
+                            .filter(source => source.uri && source.title); // Pastikan sumber valid
+                    }
+                    
+                    return { type: 'text', text: text, sources: sources };
+                } else {
+                    console.error("API response missing text content:", result);
+                    return { 
+                        type: 'text', 
+                        text: `[ERROR AI] Maaf, saya gagal memproses permintaan Anda. Respons AI kosong. Coba ganti mode atau ulangi lagi.` 
+                    };
+                }
+            } catch (error) {
+                console.error("Error calling Gemini API:", error);
+                return { 
+                    type: 'text', 
+                    text: `[ERROR JARINGAN/API] Gagal terhubung ke server AI. ${error.message}` 
+                };
+            }
+        }
+
+        /**
+         * Mengupdate tampilan nama file yang dipilih
+         */
+        function updateFileInputDisplay() {
+            const fileInput = document.getElementById('file-upload-input');
+            const fileNameDisplay = document.getElementById('file-name-display');
+            if (fileInput.files.length > 0) {
+                const fileName = fileInput.files[0].name;
+                fileNameDisplay.textContent = `File: ${fileName.length > 15 ? fileName.substring(0, 12) + '...' : fileName} (Siap)`;
+                fileNameDisplay.classList.remove('hidden');
+                fileNameDisplay.classList.add('flex');
+            } else {
+                fileNameDisplay.classList.add('hidden');
+                fileNameDisplay.classList.remove('flex');
+            }
+        }
+
+        async function handleSendMessage() {
+            const input = document.getElementById('chat-input');
+            const fileInput = document.getElementById('file-upload-input');
+            const prompt = input.value.trim();
+            const mode = appState.userData.mode;
+
+            if (isMusicMode) return; // Ignore chat input if in music mode
+            if (!prompt && !fileInput.files.length) return;
+
+            // 1. Check for Change Mode Command
+            const modeCommandMatch = prompt.match(/^Ai Change\s*:\s*(.*)/i);
+            if (modeCommandMatch) {
+                const newModeName = modeCommandMatch[1].trim();
+                const availableModes = Object.keys(appState.aiModeIcons);
+
+                if (availableModes.includes(newModeName)) {
+                    appState.userData.mode = newModeName;
+                    await saveUserData({ mode: newModeName });
+                    
+                    appState.chatHistory.push({ sender: 'ai', type: 'text', text: `Mode berhasil diganti ke **${newModeName}**. Siap untuk beraksi!`, mode: newModeName });
+                    renderChatScreen();
+                } else {
+                    appState.chatHistory.push({ sender: 'ai', type: 'text', text: `Mode **${newModeName}** tidak ditemukan. Mode yang tersedia: ${availableModes.join(', ')}.`, mode: appState.userData.mode });
+                    renderChatScreen();
+                }
+                input.value = '';
+                return;
+            }
+
+            // 2. Check for My Info Command
+            if (prompt.toLowerCase() === 'my info') {
+                const bbCoinDisplay = appState.userData.maxBbCoin === 'Unlimited' 
+                    ? 'Unlimited' 
+                    : `${appState.userData.bbCoin}/${appState.userData.maxBbCoin}`;
+
+                const infoText = `
+**[My Info] Data Pengguna**
+───────────────────
+**Nama Pengguna :** ${appState.userData.namaAi || 'Belum Diatur'}
+**Umur Pengguna :** ${appState.userData.umurPengguna || 'Belum Diatur'}
+**Mode AI Saat Ini : ** ${appState.userData.mode}
+**BB Coin:** ${bbCoinDisplay}
+**Status Pengguna:** ${appState.userData.penggunaType}
+
+*Ketik Ai Change : [ Mode ] untuk mengganti mode.*
+`;
+                appState.chatHistory.push({ sender: 'ai', type: 'text', text: infoText, mode: appState.userData.mode });
+                input.value = '';
+                renderChatScreen();
+                return;
+            }
+
+
+            // 3. BB Coin Check
+            let coinSpentSuccessfully = true;
+            if (appState.userData.username !== KYUZU_USERNAME) {
+                if (appState.userData.bbCoin <= 0) {
+                    showCustomPopup("BB Coin Anda habis! Pesan akan direset 2 jam setelah login terakhir.");
+                    return;
+                }
+                // Kurangi koin di sini, sebelum memanggil API
+                coinSpentSuccessfully = await updateBBcCoin(-1);
+                if (!coinSpentSuccessfully) {
+                    showCustomPopup("Gagal mengurangi BB Coin. Coba lagi.");
+                    return;
+                }
+            }
+
+            // 4. User Message
+            const userMsg = { sender: 'user', type: 'text', text: prompt };
+            if (fileInput.files.length > 0) {
+                userMsg.type = 'image';
+                userMsg.text = prompt || `Mengirim gambar: ${fileInput.files[0].name}`; // Use prompt or file name
+                userMsg.url = URL.createObjectURL(fileInput.files[0]);
+                const urlToRevoke = userMsg.url;
+                setTimeout(() => URL.revokeObjectURL(urlToRevoke), 5000);
+            }
+            appState.chatHistory.push(userMsg);
+            input.value = '';
+            fileInput.value = ''; 
+            updateFileInputDisplay(); // Clear file display
+            renderChatScreen();
+
+            // 5. Typing Effect
+            const typingIndicator = document.getElementById('typing-indicator');
+            typingIndicator.classList.remove('hidden');
+            renderChatScreen(); // Re-render to show typing indicator
+
+            // 6. AI Response Generation
+            const aiResponse = await generateAiResponse(prompt, mode);
+            
+            // 7. Handle Potential Error from API
+            if (aiResponse.text.startsWith('[ERROR')) {
+                // Kembalikan koin jika terjadi error API
+                if (appState.userData.username !== KYUZU_USERNAME) {
+                    await updateBBcCoin(+1); 
+                }
+            }
+
+            appState.chatHistory.push({ sender: 'ai', mode: mode, ...aiResponse });
+
+            typingIndicator.classList.add('hidden');
+            renderChatScreen();
+        }
+
+        // --- Music/Media Button Logic (NEW) ---
+        function startPressTimer(e) {
+            e.preventDefault(); // Prevent default touch/mouse behavior
+            if (pressTimer) return; // Avoid starting multiple timers
+
+            const currentTarget = e.currentTarget;
+
+            pressTimer = setTimeout(() => {
+                // If timer completes, it's a long press
+                toggleMediaMode();
+                pressTimer = null; 
+            }, LONG_PRESS_DURATION);
+        }
+
+        function cancelPressTimer(e) {
+            // Only cancel if timer is running AND it's NOT a long press (i.e., short press)
+            if (pressTimer) {
+                clearTimeout(pressTimer);
+                pressTimer = null;
+                
+                // If the mode is music, and this was a short press, handle playback
+                if (isMusicMode) {
+                    // Check if the primary mouse button (0) was released
+                    if (e.type === 'mouseup' && e.button === 0) {
+                        handleMusicPlayback();
+                    }
+                    // Handle touch end (as touchstart/touchend are always paired)
+                    if (e.type === 'touchend') {
+                         handleMusicPlayback();
+                    }
+                }
+            }
+        }
+        
+        // This function is only executed on a short tap when isMusicMode is true
+        function handleMusicPlayback() {
+            if (!isMusicMode) return; 
+
+            const icon = document.getElementById('media-button-icon');
+            if (isPlaying) {
+                backgroundAudio.pause();
+                icon.className = 'ph-play-fill text-2xl';
+                isPlaying = false;
+            } else {
+                // Play audio and handle potential errors
+                backgroundAudio.play().catch(e => {
+                    console.error("Audio playback failed:", e);
+                    showCustomPopup("Gagal memutar audio. Pastikan media diizinkan.");
+                    icon.className = 'ph-play-fill text-2xl'; // Reset icon on failure
+                    isPlaying = false;
+                });
+                icon.className = 'ph-pause-fill text-2xl';
+                isPlaying = true;
+            }
+        }
+        
+        function toggleMediaMode() {
+            const icon = document.getElementById('media-button-icon');
+            const mediaButton = document.getElementById('media-toggle-button');
+            const fileDisplay = document.getElementById('file-name-display');
+            
+            isMusicMode = !isMusicMode;
+
+            if (isMusicMode) {
+                // Switch to Music Mode
+                icon.className = isPlaying ? 'ph-pause-fill text-2xl' : 'ph-play-fill text-2xl';
+                // Remove the standard click event as long-press handlers will manage short tap via cancelPressTimer
+                mediaButton.onclick = null; 
+                fileDisplay.classList.add('hidden'); // Hide file indicator
+                showCustomPopup("Mode berganti: Kontrol Musik Aktif. Tekan sekali untuk Play/Pause.", 2000);
+            } else {
+                // Switch to Image Mode
+                if (isPlaying) {
+                    backgroundAudio.pause();
+                    isPlaying = false;
+                }
+                icon.className = 'ph-image-square-fill text-2xl';
+                // Re-add the standard click handler for file upload
+                mediaButton.onclick = () => document.getElementById('file-upload-input').click(); 
+                updateFileInputDisplay(); // Show file indicator if a file is already selected
+                showCustomPopup("Mode berganti: Kirim Foto Aktif. Tekan lama untuk Kontrol Musik.", 2000);
+            }
+        }
+
+        // --- Event Listeners and Initializers ---
+
+        window.onload = function() {
+            setScreen('splash_10s');
+            initFirebase();
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Login Screen Buttons
+            document.getElementById('login-button').addEventListener('click', handleLogin);
+            document.getElementById('telegram-button').addEventListener('click', () => {
+                window.open('https://t.me/AboutMe', '_blank');
+            });
+
+            // Data Entry Screen Button
+            document.getElementById('data-next-button').addEventListener('click', handleDataEntry);
+
+            // Chat Screen Handlers
+            document.getElementById('send-button').addEventListener('click', handleSendMessage);
+            document.getElementById('chat-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') handleSendMessage();
+            });
+            
+            // File Upload Change Listener (NEW)
+            document.getElementById('file-upload-input').addEventListener('change', updateFileInputDisplay);
+            
+            // Logout Button (Moved to Top Bar)
+            document.getElementById('logout-button-top').addEventListener('click', () => {
+                auth.signOut();
+                // Ensure audio stops on logout
+                if (isPlaying) backgroundAudio.pause(); 
+                appState.userData = {}; 
+                appState.chatHistory = []; 
+                setScreen('splash_10s');
+                location.reload(); 
+            });
+
+            // --- Media Button Handlers (NEW) ---
+            const mediaButton = document.getElementById('media-toggle-button');
+            
+            // Initial click handler (for photo upload)
+            mediaButton.onclick = () => document.getElementById('file-upload-input').click(); 
+            
+            // Long Press Handlers (for both mouse and touch)
+            mediaButton.addEventListener('mousedown', startPressTimer);
+            mediaButton.addEventListener('mouseup', cancelPressTimer);
+            mediaButton.addEventListener('mouseleave', cancelPressTimer); // Prevent long press fire if mouse leaves
+            mediaButton.addEventListener('touchstart', startPressTimer);
+            mediaButton.addEventListener('touchend', cancelPressTimer);
+            mediaButton.addEventListener('touchcancel', cancelPressTimer);
+            
+            // Ensure audio resets on end
+            backgroundAudio.onended = () => {
+                isPlaying = false;
+                if (isMusicMode) {
+                    document.getElementById('media-button-icon').className = 'ph-play-fill text-2xl';
+                }
+            };
+        });
+
+    </script>
+
+    <!-- Global Pop-up for Errors and Messages (Keren dan Kece) -->
+    <div id="custom-popup" class="hidden fixed bottom-5 left-1/2 transform -translate-x-1/2 p-4 bg-red-900 border border-red-500 rounded-xl shadow-2xl z-50 flex items-center glow-border" style="background-color: #3f1818;">
+        <div id="popup-content" class="flex items-center text-white font-bold">
+            <!-- Content filled by showCustomPopup() -->
+        </div>
+    </div>
+
+    <!-- Welcome Modal (NEW) -->
+    <div id="welcome-modal" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
+        <div class="w-full max-w-sm p-6 rounded-xl glow-border animate-in fade-in zoom-in" style="background-color: var(--color-bg-login); border-color: var(--color-primary);">
+            <div class="text-center">
+                <i class="ph-robot-fill text-6xl mx-auto glow-text" style="color: var(--color-glow);"></i>
+                <h2 class="text-2xl font-bold mt-3 mb-2 glow-text">Next Update Patch🔥🔥</h2>
+                <p class="text-gray-300 text-sm leading-relaxed">
+                    Next Update is here.... Selamat Datang di aplikasi Vanatic Ai 5.0, di patch kali ini kita menghadirkan beberapa fitur dan mode baru. Modenya adalah
+[ ! ] Mode Help Whatsapp 
+[ ! ] Mode Astronomi 
+[ ! ] Ediator Gambar 
+Nah Itu dia penambahan mode di Version ini, Di Next update kami akan menghadirkan yang lebih bagus lagi, Tetap pantau terus untuk update selanjutnya.
+                </p>
+                <button id="close-welcome-modal" class="mt-5 w-full py-2 text-white font-bold rounded-lg glow-button" style="background-color: var(--color-primary);">
+                    Continue
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ---------------------------------------------------- -->
+    <!-- SCREEN: 10s SPLASH SCREEN (STATE_SPLASH_10S) -->
+    <!-- ---------------------------------------------------- -->
+    <div id="screen-splash_10s" class="screen fixed inset-0 flex flex-col items-center justify-center bg-black transition-opacity duration-1000 p-4">
+        <!-- Inner container is now smaller, wrapping the content -->
+        <div class="p-4 flex flex-col items-center justify-center glow-border max-w-lg mx-auto" style="border-color: var(--color-glow);">
+            <!-- Banner Image (Besar dan panjang) -->
+            <img id="splash-banner" src="https://g.top4top.io/p_3597irqc81.jpg" alt="Vanatic AI Banner" class="rounded-lg mb-4 object-contain">
+            <!-- Text -->
+            <h1 class="text-4xl font-extrabold glow-text mt-4" style="color: var(--color-glow);">Vanatic Ai 5.0</h1>
+            <p class="text-sm mt-2 text-gray-400">Power By : @KyuzuStarboyy </p>
+        </div>
+    </div>
+
+    <!-- ---------------------------------------------------- -->
+    <!-- SCREEN: LOGIN (STATE_LOGIN) -->
+    <!-- ---------------------------------------------------- -->
+    <div id="screen-login" class="screen fixed inset-0 flex flex-col items-center justify-center p-4 hidden" style="background-color: var(--color-bg-login);">
+        <div class="w-full max-w-md p-6 sm:p-8 rounded-xl bg-black/50 backdrop-blur-sm glow-border">
+            <!-- Banner Section -->
+            <div class="mb-6 p-4 flex flex-col items-center justify-center glow-border" style="border-color: var(--color-glow);">
+                <img src="https://g.top4top.io/p_3597irqc81.jpg" alt="Vanatic AI Banner" class="w-2/3 h-auto rounded-lg mb-2 object-cover">
+                <h1 class="text-3xl font-extrabold glow-text mt-2" style="color: var(--color-glow);">Vanatic Ai 5.0</h1>
+            </div>
+
+            <!-- Input Fields -->
+            <div class="space-y-4 mb-6">
+                <div>
+                    <label for="login-username" class="block text-sm font-medium text-gray-300">Username</label>
+                    <input type="text" id="login-username" placeholder="Username" class="w-full mt-1 p-3 bg-gray-800 border border-purple-500 rounded-lg focus:ring-purple-500 focus:border-purple-500 shadow-inner" style="border-color: var(--color-primary); background-color: #1a1a1a;">
+                </div>
+                <div>
+                    <label for="login-apikey" class="block text-sm font-medium text-gray-300">Password</label>
+                    <input type="password" id="login-apikey" placeholder="Password" class="w-full mt-1 p-3 bg-gray-800 border border-purple-500 rounded-lg focus:ring-purple-500 focus:border-purple-500 shadow-inner" style="border-color: var(--color-primary); background-color: #1a1a1a;">
+                </div>
+            </div>
+
+            <!-- Login Button -->
+            <button id="login-button" class="w-full py-3 text-white font-bold rounded-xl glow-button" style="background-color: #5d359b;">
+                Register
+            </button>
+
+            <!-- Telegram Button -->
+            <button id="telegram-button" class="w-full py-3 mt-4 bg-blue-600 text-white font-bold rounded-xl flex items-center justify-center hover:bg-blue-700 transition duration-300">
+                <i class="fas fa-user-plus mr-2"></i> Join Chanel Telegram
+            </button>
+        </div>
+    </div>
+
+    <!-- ---------------------------------------------------- -->
+    <!-- SCREEN: 9s VIDEO SPLASH (STATE_SPLASH_9S) -->
+    <!-- ---------------------------------------------------- -->
+    <div id="screen-splash_9s" class="screen fixed inset-0 flex flex-col items-center justify-center bg-black transition-opacity duration-1000 hidden p-4">
+        <!-- MODIFIED CONTAINER to match 10s splash size/style -->
+        <div class="p-4 flex flex-col items-center justify-center glow-border max-w-lg mx-auto" style="border-color: var(--color-glow);">
+            <!-- Video Banner -->
+            <video id="login-video-splash" muted autoplay loop playsinline class="w-full h-auto rounded-lg mb-4 object-cover">
+                <!-- Source set dynamically in JS (handleLogin) -->
+            </video>
+            <!-- Text -->
+            <h1 class="text-3xl font-extrabold glow-text text-center" style="color: var(--color-glow);">Vanatic Ai 5.0</h1>
+            <p class="text-sm mt-2 text-gray-400">Menyiapkan Server Untuk Anda...</p>
+        </div>
+    </div>
+
+    <!-- ---------------------------------------------------- -->
+    <!-- SCREEN: DATA ENTRY (STATE_DATA_ENTRY) -->
+    <!-- ---------------------------------------------------- -->
+    <div id="screen-data_entry" class="screen fixed inset-0 flex flex-col items-center justify-center p-4 hidden" style="background-color: var(--color-bg-login);">
+        <div class="w-full max-w-md p-6 sm:p-8 rounded-xl bg-black/50 backdrop-blur-sm glow-border">
+            <!-- Banner Section (Same as login) -->
+            <div class="mb-6 p-4 flex flex-col items-center justify-center glow-border" style="border-color: var(--color-glow);">
+                <img src="https://g.top4top.io/p_3597irqc81.jpg" alt="Vanatic AI Banner" class="w-2/3 h-auto rounded-lg mb-2 object-cover">
+                <h1 class="text-3xl font-extrabold glow-text mt-2" style="color: var(--color-glow);">Vanatic Ai 5.0</h1>
+            </div>
+
+            <!-- Input Fields -->
+            <div class="space-y-4 mb-6">
+                <div>
+                    <label for="data-nama-ai" class="block text-sm font-medium text-gray-300">You Name?</label>
+                    <input type="text" id="data-nama-ai" placeholder="Nama Lo" class="w-full mt-1 p-3 bg-gray-800 border border-purple-500 rounded-lg focus:ring-purple-500 focus:border-purple-500 shadow-inner" style="border-color: var(--color-primary); background-color: #1a1a1a;">
+                </div>
+                <div>
+                    <label for="data-umur" class="block text-sm font-medium text-gray-300">Your Age?</label>
+                    <input type="number" id="data-umur" placeholder="Umur Lo" class="w-full mt-1 p-3 bg-gray-800 border border-purple-500 rounded-lg focus:ring-purple-500 focus:border-purple-500 shadow-inner" style="border-color: var(--color-primary); background-color: #1a1a1a;">
+                </div>
+                <div>
+                    <label for="data-bbcoin" class="block text-sm font-medium text-gray-300">Jumlah BB Coin</label>
+                    <input type="number" id="data-bbcoin" placeholder="Batas 10" value="10" min="0" class="w-full mt-1 p-3 bg-gray-800 border border-purple-500 rounded-lg focus:ring-purple-500 focus:border-purple-500 shadow-inner" style="border-color: var(--color-primary); background-color: #1a1a1a;">
+                </div>
+            </div>
+
+            <!-- Next Button -->
+            <button id="data-next-button" class="w-full py-3 text-white font-bold rounded-xl glow-button" style="background-color: #5d359b;">
+                Next To Ai
+            </button>
+        </div>
+    </div>
+
+    <!-- ---------------------------------------------------- -->
+    <!-- SCREEN: CHAT (STATE_CHAT) -->
+    <!-- ---------------------------------------------------- -->
+    <div id="screen-chat" class="screen fixed inset-0 flex flex-col hidden" style="background-color: var(--color-bg-dark);">
+        
+        <!-- TOP SECTION: Video Banner and Status Info (FIXED) -->
+        <div class="w-full relative shadow-lg flex-shrink-0" style="height: 15rem;">
+            <!-- Video Banner (full width and height of this container) -->
+            <video id="video-banner-chat" muted autoplay loop playsinline class="w-full h-full object-cover">
+                <!-- Source set dynamically in JS (setScreen) -->
+            </video>
+            
+            <!-- Overlay Info -->
+            <div class="absolute inset-0 p-3 flex flex-col justify-between bg-gradient-to-b from-black/80 to-transparent">
+                <div class="flex justify-between items-center w-full">
+                    <h1 class="text-3xl font-extrabold text-white">Vanatic Ai 5.0</h1>
+                    <!-- UPDATED: Tombol Logout menggunakan warna ungu (bg-purple-600) -->
+                    <button id="logout-button-top" class="py-1 px-3 bg-purple-600 text-white font-bold rounded-lg text-sm hover:bg-purple-700 transition duration-300">
+                        Keluar
+                    </button>
+                </div>
+                
+                <!-- MODIFIED: Status Bar (Lurus dan Penuh) -->
+                <div class="w-full">
+                    <div class="flex flex-wrap items-center justify-between p-2 rounded-lg backdrop-blur-sm" style="background-color: rgba(0, 0, 0, 0.4);">
+                        <p id="info-server-status" class="text-green-400 text-sm font-mono flex-1 min-w-[30%]">Server Online : ...</p>
+                        <div class="flex space-x-4">
+                            <p id="info-user-name" class="text-purple-300 text-sm font-mono">User : ...</p>
+                            <p id="info-pengguna-type" class="text-red-400 text-sm font-mono">Pengguna : ...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MIDDLE SECTION: Chat Area (SCROLLABLE) -->
+        <div id="chat-scroll-wrapper" class="flex-grow overflow-y-auto p-4">
+            <div id="chat-messages" class="flex flex-col">
+                <!-- Chat messages will be appended here by JS -->
+            </div>
+        </div>
+
+        <!-- BOTTOM SECTION: Input Area (FIXED) -->
+        <div id="chat-input-fixed-bar" class="w-full p-4 pt-0 flex-shrink-0">
+
+            <!-- Typing Indicator (FIXED ABOVE INPUT) -->
+            <div id="typing-indicator" class="text-xs text-gray-400 mb-1 pl-2 hidden">
+                Vanatic Ai Sedang Mengetik.....
+            </div>
+            
+            <!-- File Name Display (NEW) -->
+            <div id="file-name-display" class="hidden items-center text-xs text-purple-400 bg-gray-800 p-2 rounded-t-lg mb-[-1px]">
+                 <i class="ph-file-image-fill mr-1 text-base"></i> <!-- Icon file -->
+                 <span>Nama File (Siap)</span>
+            </div>
+
+            <!-- Input Form -->
+            <div class="relative flex items-center p-3 rounded-xl glow-border" style="background-color: #1a1a1a; border-color: var(--color-primary);">
+                <div class="input-bg"></div> <!-- Custom background image -->
+                
+                <input type="file" id="file-upload-input" accept="image/*" class="hidden">
+                
+                <!-- Tombol Icon Kirim Foto / Play Lagu (NEW Toggle Logic in JS) -->
+                <button id="media-toggle-button" class="p-2 text-purple-300 hover:text-white transition duration-200 glow-button rounded-full" style="background-color: rgba(138, 43, 226, 0.2);">
+                    <i id="media-button-icon" class="ph-image-square-fill text-2xl"></i>
+                </button>
+                
+                <input type="text" id="chat-input" placeholder="Your Message....☘️" class="flex-grow p-2 mx-3 bg-transparent text-white focus:outline-none" />
+                
+                <button id="send-button" class="p-3 bg-purple-700 rounded-full text-white glow-button" style="background-color: #5d359b;">
+                    <i class="ph-paper-plane-tilt-fill text-xl"></i>
+                </button>
+            </div>
+
+        </div>
+    </div>
+</body>
+</html>
